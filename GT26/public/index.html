@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>GT 26 - Compte à Rebours</title>
+  <style>
+    @font-face {
+      font-family: 'DSEG7';
+      src: url('https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2') format('woff2'),
+           url('https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff') format('woff');
+      font-weight: bold;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      background: #000;
+    }
+
+    /*
+     * The image wrapper is position:relative and sized by the image.
+     * The overlay is positioned in % relative to this wrapper,
+     * so it always follows the image no matter the screen size.
+     */
+    .img-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 600px;
+      margin: 0 auto;
+      container-type: inline-size;
+    }
+
+    .poster {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    /*
+     * Countdown overlay - positioned relative to the image.
+     * All sizes use cqw (container query width = image width)
+     * so the countdown ALWAYS scales with the image.
+     */
+    .crack-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 20;
+      pointer-events: none;
+      object-fit: cover;
+      mix-blend-mode: multiply;
+    }
+
+    .countdown-overlay {
+      position: absolute;
+      top: 80%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 10;
+
+      /* Opaque background to cover original LED text */
+      background: #0c0000;
+      border-radius: 1.2cqw;
+      padding: 4.5cqw 5cqw;
+      /* Wide enough to cover the original text */
+      min-width: 66cqw;
+
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .countdown-overlay .time-val {
+      font-family: 'DSEG7', monospace;
+      font-size: 8cqw;
+      color: #ff1a1a;
+      text-shadow:
+        0 0 10px #ff0000,
+        0 0 25px #ff000088,
+        0 0 50px #ff000033;
+      min-width: 2ch;
+      text-align: center;
+    }
+
+    .countdown-overlay .sep {
+      font-family: 'DSEG7', monospace;
+      font-size: 7cqw;
+      color: #ff1a1a;
+      text-shadow: 0 0 10px #ff0000;
+      margin: 0 0.2cqw;
+      animation: blink 1s infinite;
+    }
+
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0.15; }
+    }
+
+    .sound-btn {
+      position: absolute;
+      top: 4cqw;
+      right: 4cqw;
+      z-index: 30;
+      width: 12cqw;
+      height: 12cqw;
+      border-radius: 50%;
+      border: none;
+      background: rgba(0, 0, 0, 0.6);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: pulse-sound 1.5s ease-in-out infinite;
+    }
+
+    .sound-btn svg {
+      width: 6cqw;
+      height: 6cqw;
+      fill: #ff1a1a;
+      filter: drop-shadow(0 0 6px #ff0000);
+    }
+
+    .sound-btn.played {
+      animation: none;
+      opacity: 0.4;
+    }
+
+    @keyframes pulse-sound {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 10px rgba(255, 0, 0, 0.4); }
+      50% { transform: scale(1.15); box-shadow: 0 0 25px rgba(255, 0, 0, 0.7); }
+    }
+  </style>
+</head>
+<body>
+  <div class="img-wrapper">
+    <img class="poster" src="bg.jpg" alt="GT 26">
+
+    <!-- <img class="crack-overlay" src="crack.png" alt=""> -->
+
+    <button class="sound-btn" id="soundBtn" aria-label="Activer le son">
+      <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+    </button>
+
+    <div class="countdown-overlay" id="mainCountdown">
+      <span class="time-val" id="days">00</span>
+      <span class="sep">:</span>
+      <span class="time-val" id="hours">00</span>
+      <span class="sep">:</span>
+      <span class="time-val" id="minutes">00</span>
+      <span class="sep">:</span>
+      <span class="time-val" id="seconds">00</span>
+    </div>
+  </div>
+
+  <script>
+    const soundBtn = document.getElementById('soundBtn');
+    let soundPlayed = false;
+
+    // Create audio elements via JS for better mobile compatibility
+    const audio = new Audio('zombies.mp3');
+    const audio2 = new Audio('cod-zombies.mp3');
+    const audio3 = new Audio('roger.mp3');
+    const audio4 = new Audio('evil-laugh.mp3');
+    audio.preload = 'auto';
+    audio2.preload = 'auto';
+    audio3.preload = 'auto';
+    audio4.preload = 'auto';
+    audio3.volume = 1.0;
+    audio4.volume = 1.0;
+    audio.volume = 0.4;
+    audio2.volume = 0.4;
+
+    function playSound(e) {
+      e.preventDefault();
+      if (soundPlayed) return;
+
+      // On mobile, we need to load + play inside the user gesture
+      audio.load();
+      audio2.load();
+      audio3.load();
+      audio4.load();
+
+      const p1 = audio.play().catch(() => {});
+      const p2 = audio2.play().catch(() => {});
+
+      setTimeout(() => { audio3.play().catch(() => {}); }, 6000);
+      setTimeout(() => { audio4.play().catch(() => {}); }, 18000);
+
+      Promise.all([p1, p2]).then(() => {
+        soundPlayed = true;
+        soundBtn.classList.add('played');
+      });
+    }
+
+    soundBtn.addEventListener('click', playSound);
+    soundBtn.addEventListener('touchend', playSound);
+
+    const TARGET = new Date('2026-04-02T12:00:00').getTime();
+
+    function pad(n) {
+      return String(n).padStart(2, '0');
+    }
+
+    function update() {
+      const now = Date.now();
+      const diff = TARGET - now;
+
+      if (diff <= 0) {
+        document.getElementById('days').textContent = '00';
+        document.getElementById('hours').textContent = '00';
+        document.getElementById('minutes').textContent = '00';
+        document.getElementById('seconds').textContent = '00';
+        return;
+      }
+
+      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+      const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+      const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+
+      document.getElementById('days').textContent = pad(days);
+      document.getElementById('hours').textContent = pad(hours);
+      document.getElementById('minutes').textContent = pad(minutes);
+      document.getElementById('seconds').textContent = pad(seconds);
+    }
+
+    update();
+    setInterval(update, 1000);
+  </script>
+</body>
+</html>
